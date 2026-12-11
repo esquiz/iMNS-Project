@@ -11,7 +11,13 @@ import datetime
 from tqdm import tqdm
 import time
 
+'''
+This 'calibration' simply takes a snapshot of the spectrum analyser according to the settings set.
+This was used for trouble shooting and getting used to the SA.
+Will make a new folder under data/d-m-Y/H-M-S/name of the sample
 
+not included in repo, to use the sighthound SA, you must copy their api codebase into the same folder or alternatively use their software to record data.
+'''
 from sadevice.sa_api import *
 
 
@@ -47,6 +53,8 @@ except PermissionError:
     print(f"Permission denied: Unable to create '{dir_path}'.")
 except Exception as e:
     print(f"An error occurred: {e}")
+
+# ensures the write directory exists (creates necessary folders if not present)
 
 
 SAVE_PATH = f'{dir_path}'

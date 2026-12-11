@@ -9,7 +9,7 @@ from sadevice.sa_api import *
 import time
 import scipy as sc
 
-
+#needs the SA api on the same folder to use SA commands
 
 ###############################################################################################################
 
@@ -25,6 +25,7 @@ MIN_CURRENT = 0.0
 ###############################
 
 TCPIP_ID_SA = 'TCPIP0::192.168.1.100::5025::SOCKET'
+# Similar to GPIB but for usb connections
 
 READ_TERM_SA = '\n'
 WRITE_TERM_SA = '\n'
@@ -43,7 +44,7 @@ vbw = 625     # Video bandwidth in Hz (averaging filter bandwidth)
 
 sweep_time = 0.5
 
-
+# Would advice to put your area of interest in the center of your span (don't make my mistakes)
 
 ###############################
 
@@ -87,6 +88,8 @@ except Exception as e:
 
 
 SAVE_PATH = f'{dir_path}'
+
+# Below were different sample names for the output file name 
 
 # sample = 'PY'
 sample = 'YIG'
@@ -143,7 +146,7 @@ def configure_powersupply(DLM):
 def set_magnetic_field(B_field: float):
     '''Sets the magnetic field to B_field in Tesla.
     
-    This has not yet been finished, still figuring out the magnet.
+    Finds the current needed for requested field from most recent calibration - the extrapolation is done in another function
     '''
 
     # Look up current needed for B field from calibration data. (could open the csv file pre-emptively and interpolate)
@@ -157,7 +160,7 @@ def set_magnetic_field(B_field: float):
     DLM.write("*CLS")
 
     # DLM.write(f'VOLT {voltage}')      # set voltage in Volts - CHANGE THIS ACCORDING TO CALIBRATION
-    DLM.write(f'SOUR:CURR {B_current:.3f};*OPC?')    # set current in Amps - assuming 0.1 T per Amp - CHANGE THIS FACTOR ACCORDING TO CALIBRATION
+    DLM.write(f'SOUR:CURR {B_current:.3f};*OPC?')    # set current in Amps OPC checks for any unfinished commands before moving on
     sleep(2*B_DELAY)
 
     # query actual current to calculate real field used
@@ -171,6 +174,9 @@ def set_magnetic_field(B_field: float):
 
 
 def import_data(file_path):
+    '''Used to import calibration data
+    assumes csv formatting and removes unnecessary characters (you may need to manually type ! in your files to ommit lines)
+    returns a dataframe with the data and the named headers'''
 
     data = pd.read_csv(file_path, comment='!', sep=',')
     data = data.rename(columns=lambda x: x.strip())
@@ -342,14 +348,17 @@ if __name__== "__main__":
 
             # Sets global field range for calibration
             kittel_data = pd.read_csv(f'C:/Users/nicoe/OneDrive - Imperial College London/Documents/A Univeristy/Year 4/Masters Project/Results/Experiments/VNA_FMR/Results/Data_analysis/kittel_data_points_{sample}.csv')
+            # This could be changed to a preset range or your own file location - better practise would be to define this outside of __main__
+
 
             #drop values corresponding to frequencies outside the range of the SA
             kittel_data = kittel_data[(kittel_data['freq(Hz)'] >= start_freq-span_freq) & (kittel_data['freq(Hz)'] <= stop_freq+span_freq)]
             kittel_B_fields = kittel_data['B(T)'].values
 
+            # Takes the expected range and adds 3 steps sizes on either side to account for possible error (again better practise would be not to use a magic number of step sizes)
             B_fields = np.arange(kittel_B_fields.min()-3*B_step, kittel_B_fields.max()+3*B_step, B_step)
 
-            print(B_fields)
+            print(B_fields) # to check what fields will be used
 
             # get calibration data for B field - current 
             calibrated, calibration_interpolation, calibration_slope, calibration_intercept = get_calibrated_B_curr()
@@ -357,7 +366,7 @@ if __name__== "__main__":
             if calibrated == False:
                 raise RuntimeError("There is no calibration data, needed to control magnet")
 
-
+            #tqdm is a simple low cost progress bar better than time used in calibrations (from adam's code)
             for center_freq in tqdm(center_frequencies):
 
                 #Get fields for the experiment according to the center frequency of this experiment

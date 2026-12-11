@@ -7,7 +7,13 @@ import time
 import scipy as sc
 from tqdm import tqdm
 
-
+'''
+This code was an attempt to use both the DLM and kepco power supplies to get a finer control of the field strengths used.
+The code is incomplete as finding the resolution of the power supplies proved too challenging for the time needed. 
+This was largely because the resolution seemed to be different depending on the step size
+the kepco power supply would also have overvoltages at seemingly random times which would need a manual reset.
+The logic is probably the clearest out of the calibration files however, and may be useful to parse.
+'''
 
 #################################################################
 #   DLM commands    #

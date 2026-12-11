@@ -11,7 +11,7 @@ OVERVIEW:
 Before running the code:
     1. Make sure S2VNA software is running
     2. Go to system -> Misc setup -> network remote settings -> turn on socket server
-    3. make sure socket server is 5025
+    3. make sure socket server is 5025 (or change to match TCPIP server)
 '''
 
 

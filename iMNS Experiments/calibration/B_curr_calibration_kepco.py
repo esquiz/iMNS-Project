@@ -17,6 +17,8 @@ now = datetime.datetime.now()
 
 # final path used for the file output, outputs to current director\data\ file name "B_curr_calibration_" followed by the date - I used this to later use latest calibration in experiments
 SAVE_PATH = f'{file_dir}\\data\\B_curr_calibration_{now.strftime("%d-%m-%Y")}.csv'
+#note this will fail if data folder doesn't exist
+
 
 ## Teslameter setup
 GPIB_ID_MAG = 'GPIB0::1::INSTR'

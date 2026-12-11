@@ -17,7 +17,7 @@ queries.   From specification '''
 
 
 
-
+'''check the port connections id using nivisa or your device's device manager'''
 
 TCPIP_ID_S2VNA = 'TCPIP0::127.0.0.1::5025::SOCKET'      # had to change to 5026 instead of 5025 port for some reason (VNA would not connect to 5025)
 TERMINATION_VNA = '\n'
@@ -52,6 +52,7 @@ sample_name = "YIG"
 experiment_temp = 'RT'
 
 
+# if the directory doesnt exist, it will make the folders needed
 try:
     dir_path = f'{file_path}\\data\\{now.strftime("%d-%m-%Y")}'
     os.mkdir(dir_path)
@@ -117,9 +118,9 @@ def write_S_params(S_param_choice):
     '''
 
 
-    CMT.write("TRIG:SOUR BUS")
+    CMT.write("TRIG:SOUR BUS")  # trigger source
     CMT.write("TRIG:SING")
-    CMT.query("*OPC?")
+    CMT.query("*OPC?")          # makes sure all commands finish running
     
     # save a csv file of all traces - according to set up above, there are 2 traces: S11 log mag and S11 log mag
     CMT.write("MMEM:STOR:FDAT:SCOP ALL")
@@ -135,7 +136,7 @@ def write_S_params(S_param_choice):
 
     S_values = CMT.query_ascii_values("CALC1:DATA:FDAT?") #PAR1 = S11; PAR2 = S21
     # print(S_values)
-    S_values = S_values[::2]
+    S_values = S_values[::2] # loops through every second value - there was a reason for this but i don't remember what the other data it output was
 
 
 
@@ -195,6 +196,7 @@ def configure_VNA(CMT):
     CMT.write('DISP:WIND:SPL 2')    # allocate 2 trace windows 
     CMT.write('CALC1:PAR:COUN 2')   # 2 Traces in channel 1
 
+    # make sure these are consistent with the ones used in write_S_params() 
     CMT.write('CALC1:PAR1:DEF S11') #Choose S11 for trace 1
     CMT.write('CALC1:PAR2:DEF S21') #Choose S21 for trace 2
 
@@ -263,7 +265,7 @@ if __name__== "__main__":
             print(CMT.query('SYST:TEST?'))
             raise RuntimeError("one or more failure conditions found in CMT VNA")
         
-
+        # as seen by the previous comment, this was a workaround way to check the connection as cxns would not show the VNA connection 
             
         # print(f'Connection to {GPIB_ID_DLM} configured')
         # configure_powersupply(DLM)
@@ -302,7 +304,11 @@ if __name__== "__main__":
         S21_vals['Average'] = S21_vals['Average'].apply(linear_to_dB)
         S11_vals['Average'] = S11_vals.mean(axis=1)
         S11_vals['Average'] = S11_vals['Average'].apply(linear_to_dB)
-    
+
+        '''A smarter person would have configured the VNA in linear, averaged and then convert to dB. 
+        However, this code gets data in dB, converts to linear, averages, then converts to dB 
+        (averaging in dB had minor, almost unnoticeable effects on the data, but is technically not accurate)
+        '''
 
         print("\nResetting power supply to safe state")
         # kepco.write('*RST')             # resets power supply to output off - zero volts, and min current
@@ -329,7 +335,7 @@ if __name__== "__main__":
 
         df_data = pd.DataFrame()
         df_data['!Frequency (Hz)'] = np.linspace(start=3e5, stop=end_freq, num=num_points)
-        df_data[['S21 (dB)']] = S21_vals.loc[:,['Average']]
+        df_data[['S21 (dB)']] = S21_vals.loc[:,['Average']] # I dont know why there is double brackets tbh but should be the same?
         df_data['S11 (dB)'] = S11_vals.loc[:,'Average']
  
 
