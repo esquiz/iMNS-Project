@@ -9,14 +9,20 @@ import tqdm
 
 ######## USER INPUT ########
 
+
+# finds the location of the file to write output file to
 file_dir = os.path.dirname(os.path.realpath(__file__))
 
 now = datetime.datetime.now()
 
+# final path used for the file output, outputs to current director\data\ file name "B_curr_calibration_" followed by the date - I used this to later use latest calibration in experiments
 SAVE_PATH = f'{file_dir}\\data\\B_curr_calibration_{now.strftime("%d-%m-%Y")}.csv'
 # print(SAVE_PATH)
 
+
+
 ## Teslameter setup
+# Check GPIB ID in NIVISA software, this will change depending on how many gpib ports you are using
 GPIB_ID_MAG = 'GPIB0::1::INSTR'
 TIMEOUT_MAG = 2.0
 COMMAND_BUFFER_MAG = 0.25 # can read much faster than Hirst
@@ -31,12 +37,14 @@ GET_ZERO_OFFSET = 'IZ'
 GET_DATA = 'F'
 DIGITAL_FILTER = 'D1'
 
+
 # Sampling
 sampling = 10    # number of measurements to average per field
 t_sample = 0.5
 
 ######################################################################################################
 
+#Legacy set-up when using kepco power supply (would advice against kepco if possible)
 # Magnet Power Supply setup
 # GPIB_ID_KEPCO = 'GPIB1::8::INSTR'   #changed GPIB0 to GPIB1 should allow for two connections
 # READ_TERM_KEPCO = '\n'
@@ -44,6 +52,7 @@ t_sample = 0.5
 # TIMEOUT_KEPCO = 5000    # in milliseconds CHECK SPECIFICATION
 
 
+# These are the maxima as set out by the manufacturer, IIRC the way the power supply connects to the electromagnet prevents reaching such high voltages 
 GPIB_ID_DLM = 'GPIB1::7::INSTR'   #changed GPIB0 to GPIB1 should allow for two connections
 
 TIMEOUT_DLM = 5000    # in milliseconds CHECK SPECIFICATION
@@ -67,7 +76,7 @@ current_step = 0.01
 
 current_sweep = np.arange(input_current_min, input_current_max + current_step, current_step)    
 
-# Limits for safety. As Listed in specification it is rated for \pm 5 Amps in D.C. 
+# Limits for safety. As Listed in specification it is rated for \pm 5 Amps in D.C. (for kepco)
 # MAX_CURRENT = 5     #amps
 # MIN_CURRENT = -5     #amps
 MIN_CURRENT_STEP = 0.005     # min current step in amps
@@ -75,12 +84,12 @@ MIN_CURRENT_STEP = 0.005     # min current step in amps
 
 '''Maximum voltage for power supply is pm 10V 
 The output current per channel is 0 to pm 2mA max
-I dont know how the per channel might change things.
+I dont know how the per channel might change things. (for kepco)
 
 This may be different than that for the coils'''
 
 
-# From g3_field_scan.py
+# From g3_field_scan.py (adam's code not in repo)
 def configure_teslameter(telsameter):
     print(f"Configuring...")
     # Set configuration
@@ -97,9 +106,10 @@ def configure_teslameter(telsameter):
     telsameter.write('Z')
     time.sleep(COMMAND_BUFFER_MAG)
     telsameter.write(GET_ZERO_OFFSET)
+    #these last two lines output the field measured when no field is applied.
     mag_zero = telsameter.read()
     print(f"\nTeslameter configured. Offset = {mag_zero} T")
-
+    # Originally these were added to final readings for the offset but no longer needed from updated set up settings (get_zero_offset value, check specification)
 
 # def configure_kepco(kepco):
 #     print("Configuring Kepco Magnet Power Supply...")
@@ -112,8 +122,13 @@ def configure_teslameter(telsameter):
 
 
 
-
 def configure_powersupply(DLM):
+    '''
+    Sets up the DLM power supply (recommended over kepco)
+    outputs the id and value for internal test function to the console to check it is working
+    current/voltage control does not need to defined but will reset the power supply if above safety thresholds
+    '''
+
     print("Configuring Magnet Power Supply...")
     
     DLM.timeout = TIMEOUT_DLM   # in milliseconds
@@ -142,18 +157,24 @@ if __name__== "__main__":
         or abs(current_step) <= MIN_CURRENT_STEP):
         raise ValueError("Requested current sweep incompatible with power supply limits. Check min, max and step-size")
 
+    # List of output data, length of each item should be the same to ensure df conversion works
     scan_data = [["H(y) (T)", "Error H(y) (T)", "Current (A)","Actual Current (A)"]]
 
     try:
         rm = pv.ResourceManager()
         cxns = rm.list_resources()
         print(cxns)
+        # Prints a list of all devices connected through pyvisa
+
         # Check teslameter connection
         if not (GPIB_ID_MAG in cxns):
             raise RuntimeError("Cannot access teslameter. Check connection and address")
-        # Check Kepco connection
+        
+        # Check powersupply connection (change if using kepco)
         if not (GPIB_ID_DLM in cxns):
             raise RuntimeError("Cannot access DLM Magnet Power Supply. Check connection and address")
+
+        # The try starts with if raise statements because there was situations where the gpib ids did not match
         
         #### Context manager for hardware connections ####
         with rm.open_resource(GPIB_ID_MAG) as g3, rm.open_resource(GPIB_ID_DLM) as DLM:
@@ -171,7 +192,7 @@ if __name__== "__main__":
                 
 
                 # Read field
-                H_val = np.zeros(sampling)
+                H_val = np.zeros(sampling) #numpy way of making empty array to fill 
                 for k in range(sampling):
 
                     # Send "take data" command, let command process
@@ -193,7 +214,8 @@ if __name__== "__main__":
                 print(f"Hy: {H_avg:.2e} +/- {err_H:.2e} T")
                 
                 # Append data
-                scan_data.append([H_avg, err_H, B_current, actual_current])  
+                scan_data.append([H_avg, err_H, B_current, actual_current]) 
+                # both 'requested' current and 'actual' current are reported in case the power supply doesn't reach the requested current (happens often for small offsets) 
 
                 print(f'Set Current: {B_current:.2e} A, Reported Current: {actual_current:.2e}, Measured Field: {H_avg:.2e} T')
 
