@@ -9,11 +9,13 @@ from tqdm import tqdm
 
 
 ######## USER INPUT ########
+# finds the location of the file to write output file to
 
 file_dir = os.path.dirname(os.path.realpath(__file__))
 
 now = datetime.datetime.now()
 
+# final path used for the file output, outputs to current director\data\ file name "B_curr_calibration_" followed by the date - I used this to later use latest calibration in experiments
 SAVE_PATH = f'{file_dir}\\data\\B_curr_calibration_{now.strftime("%d-%m-%Y")}.csv'
 
 ## Teslameter setup
@@ -50,7 +52,7 @@ current_sweep = np.arange(input_current_min, input_current_max + current_step, c
 # current_sweep = [f'{num:.2e}' for num in current_sweep_num]
 
 
-# Limits for safety. TODO Check all values with manufacturer
+# Limits for safety. TODO Check all values with manufacturer (note: the power supply tends to struggle when changing from positive to negative or vise versa)
 MAX_CURRENT = 2     #amps
 MIN_CURRENT = -2     #amps
 MIN_CURRENT_STEP = 0.009     # min current step in amps
@@ -93,6 +95,7 @@ def configure_kepco(kepco):
     kepco.timeout = TIMEOUT_KEPCO  # in milliseconds
     print(kepco.query('*IDN?'))
 
+    # allows for gpib control of kepco
     kepco.write('REMOTE')
 
     # kepco.write('INIT:CONT ON')
@@ -133,6 +136,7 @@ if __name__== "__main__":
             configure_kepco(kepco)
 
             t0 = time.perf_counter()
+            # tells power supply to change current and allow voltage to change to match it
             kepco.write("FUNC:MODE CURR")
             kepco.write('CURR 0')
             # time.sleep(2)
@@ -145,16 +149,17 @@ if __name__== "__main__":
                 # kepco.write('*CLS')
                 # time.sleep(2)
                 kepco.write("OUTP OFF")
+                # not sure why I used this if statement (probably cause it doesn't like changing signs) but tells the power supply allow up to 17 volts to match the current in B_currents
                 if B_current >= 0:
                     kepco.write(f'VOLT 17;CURR {B_current:.3}')  
                 elif B_current < 0:
                     kepco.write(f'VOLT -17;CURR {B_current:.3}')
                 # time.sleep(2)
-                kepco.write('OUTP ON')      # set current in Amps - assuming 0.1 T per Amp - TODO CHANGE THIS FACTOR ACCORDING TO CALIBRATION
+                kepco.write('OUTP ON')      # set current in Amps
                 time.sleep(B_delay)                     # wait for magnet to settle
                 actual_current = float(kepco.query("MEAS:CURR?"))               # query actual current
                 time.sleep(2)
-                kepco.write('*WAI')
+                kepco.write('*WAI') # tells power supply to finish all commands before proceeding 
 
                 # Read field
                 H_val = np.zeros(sampling)
@@ -183,6 +188,7 @@ if __name__== "__main__":
 
                 print(f"Set Current: {B_current:.3f} A, Reported Current: {actual_current:.3f}, Measured Field: {H_avg:.3f} T\n")
 
+                # Checks the power supply for any non finished tasks
                 print(kepco.query('SYST:ERR?'))
 
                 print(f"Scan {(100*(n+1)/len(current_sweep)):.1f}% complete.\n")
